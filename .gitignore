@@ -26,3 +26,8 @@ Mac/Auscult.xcodeproj/
 # source of truth). The rasters it produces ARE committed, so building needs
 # no rsvg-convert.
 Resources/Icons/*.svg
+
+# Raw device dumps carry identifiers
+p-*.json
+*-report.txt
+*.mobiledevicepairing
