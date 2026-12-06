@@ -31,7 +31,7 @@ struct DeviceSidebar: View {
                     HStack(spacing: 6) {
                         Image(systemName: t.availability.isAvailable
                               ? "checkmark.circle.fill" : "xmark.circle")
-                            .foregroundStyle(t.availability.isAvailable ? .green : .secondary)
+                            .foregroundStyle(t.availability.isAvailable ? Palette.pass : .secondary)
                             .font(.caption)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(t.name).font(.caption)
@@ -49,7 +49,7 @@ struct DeviceSidebar: View {
             if !model.discoveryErrors.isEmpty {
                 Section("Discovery Warnings") {
                     ForEach(model.discoveryErrors, id: \.self) { e in
-                        Text(e).font(.caption2).foregroundStyle(.orange)
+                        Text(e).font(.caption2).foregroundStyle(Palette.warn)
                     }
                 }
             }
@@ -105,11 +105,11 @@ struct DeviceRow: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 HStack(spacing: 4) {
-                    if device.isSimulator { Tag("sim", .gray) }
-                    if device.isPrereleaseOS { Tag("beta", .purple) }
-                    if !isReachable { Tag("offline", .orange) }
-                    else if device.link == .usb { Tag("usb", .blue) }
-                    else { Tag("wi-fi", .teal) }
+                    if device.isSimulator { Tag("sim", .secondary) }
+                    if device.isPrereleaseOS { Tag("beta", Palette.error) }
+                    if !isReachable { Tag("offline", Palette.warn) }
+                    else if device.link == .usb { Tag("usb", Palette.accent) }
+                    else { Tag("wi-fi", .secondary) }
                 }
             }
 
@@ -156,15 +156,3 @@ extension DeviceSnapshot {
     }
 }
 
-extension Verdict {
-    var tint: Color {
-        switch self {
-        case .pass: .green
-        case .warn: .orange
-        case .fail: .red
-        case .error: .purple
-        case .info: .secondary
-        case .unsupported, .skipped: .secondary
-        }
-    }
-}

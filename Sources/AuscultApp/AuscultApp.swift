@@ -9,6 +9,8 @@ struct AuscultApp: App {
         Window("Auscult", id: "main") {
             RootView()
                 .environment(model)
+                // Controls, links and selection pick up the icon's teal.
+                .tint(Palette.accent)
                 .task {
                     await model.bootstrap()
                     // Dev hook: AUSCULT_AUTORUN=1 kicks off a run on the
@@ -61,8 +63,11 @@ struct EmptyStateView: View {
     var body: some View {
         VStack(spacing: 14) {
             Image(systemName: model.hasAnyTransport ? "iphone.slash" : "exclamationmark.triangle")
-                .font(.system(size: 44, weight: .light))
-                .foregroundStyle(.tertiary)
+                .font(.system(size: 30, weight: .semibold))
+                .foregroundStyle(Palette.accent)
+                .frame(width: 64, height: 64)
+                .background(Circle().fill(Palette.accent.opacity(0.12)))
+                .overlay(Circle().strokeBorder(Palette.accent.opacity(0.4), lineWidth: 1))
 
             Text(model.hasAnyTransport ? "No device selected" : "No data paths available")
                 .font(.title3.weight(.medium))
@@ -75,11 +80,21 @@ struct EmptyStateView: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 380)
 
-            Button("Rescan") { Task { await model.refresh() } }
-                .buttonStyle(.borderedProminent)
-                .disabled(model.isDiscovering)
+            Button { Task { await model.refresh() } } label: {
+                Label("Rescan", systemImage: "arrow.clockwise")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Palette.onAccent)
+                    .padding(.horizontal, 6)
+            }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .tint(Palette.accent)
+            .disabled(model.isDiscovering)
         }
+        .padding(28)
+        .frame(maxWidth: 480)
+        .glassPanel()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.background)
+        .background(InstrumentBackdrop())
     }
 }

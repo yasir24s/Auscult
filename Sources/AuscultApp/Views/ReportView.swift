@@ -19,31 +19,32 @@ struct ReportView: View {
                     .toggleStyle(.switch)
                     .controlSize(.mini)
                     .font(.caption)
+                    .tint(Palette.accent)
 
                 Button(expanded.isEmpty ? "Expand all" : "Collapse all") {
                     expanded = expanded.isEmpty
                         ? Set(report.results.map(\.probeID))
                         : []
                 }
-                .buttonStyle(.link)
-                .font(.caption)
+                .buttonStyle(.plain)
+                .foregroundStyle(Palette.accent)
+                .font(.caption.weight(.medium))
 
                 Spacer()
                 Text("\(report.results.count) checks · \(String(format: "%.1fs", report.duration))")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .glassPanel()
             .padding(.horizontal, 16)
-            .padding(.vertical, 7)
-            .background(.quaternary.opacity(0.4))
 
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 18) {
                     ForEach(sections, id: \.self) { section in
                         VStack(alignment: .leading, spacing: 7) {
-                            Text(section.rawValue.uppercased())
-                                .font(.caption.weight(.bold))
-                                .foregroundStyle(.secondary)
+                            PanelLabel(title: section.rawValue, symbol: section.symbol)
                                 .padding(.horizontal, 16)
 
                             ForEach(report.results(in: section)) { r in
@@ -53,7 +54,7 @@ struct ReportView: View {
                                         isExpanded: expanded.contains(r.probeID),
                                         toggle: { toggle(r.probeID) }
                                     )
-                                    .padding(.horizontal, 12)
+                                    .padding(.horizontal, 16)
                                 }
                             }
                         }
@@ -61,9 +62,8 @@ struct ReportView: View {
 
                     if !report.unmeasured.isEmpty {
                         VStack(alignment: .leading, spacing: 5) {
-                            Text("NOT MEASURED")
-                                .font(.caption.weight(.bold))
-                                .foregroundStyle(.secondary)
+                            PanelLabel(title: "Not measured", symbol: "circle.dashed", accent: .secondary)
+                                .padding(.bottom, 2)
                             // Coverage matters as much as findings: a reader
                             // needs to tell healthy hardware from untested.
                             ForEach(report.unmeasured) { result in
@@ -142,13 +142,18 @@ struct ProbeCard: View {
                 Divider().padding(.leading, 33)
                 VStack(alignment: .leading, spacing: 0) {
                     if let d = result.diagnosticDetail {
+                        // Machine-written, so it reads as a monitor readout:
+                        // pale mint on navy, selectable for a bug report.
                         Text(d)
                             .font(.caption.monospaced())
-                            .foregroundStyle(.purple)
+                            .foregroundStyle(Palette.paleMint)
                             .textSelection(.enabled)
-                            .padding(.vertical, 6)
-                            .padding(.horizontal, 33)
+                            .padding(10)
                             .frame(maxWidth: .infinity, alignment: .leading)
+                            .monitorPanel()
+                            .padding(.vertical, 6)
+                            .padding(.leading, 33)
+                            .padding(.trailing, 12)
                     }
                     ForEach(result.metrics) { m in
                         MetricRow(metric: m)
@@ -163,13 +168,14 @@ struct ProbeCard: View {
                 }
             }
         }
-        .background(.background.secondary, in: .rect(cornerRadius: 7))
+        .glassPanel()
+        // A strip in the verdict colour down the leading edge, for findings.
         .overlay(alignment: .leading) {
             if result.verdict >= .warn {
-                Rectangle()
+                Capsule()
                     .fill(result.verdict.tint)
-                    .frame(width: 2.5)
-                    .clipShape(.rect(cornerRadius: 2))
+                    .frame(width: 3)
+                    .padding(.vertical, 10)
             }
         }
     }
@@ -314,7 +320,7 @@ struct HostFooter: View {
             // which build this window is actually running.
             if let stamp = Bundle.main.object(forInfoDictionaryKey: "AuscultBuildStamp") as? String {
                 Text("build \(stamp)\(Self.isStale(stamp) ? " — RELAUNCH FOR A NEWER BUILD" : "")")
-                    .foregroundStyle(Self.isStale(stamp) ? Color.orange : Color.secondary)
+                    .foregroundStyle(Self.isStale(stamp) ? Palette.warn : Color.secondary)
             }
             if let d = host.devicectlVersion { Text("devicectl \(d)") }
             if let c = host.cfgutilVersion { Text(c) }
@@ -323,5 +329,26 @@ struct HostFooter: View {
         }
         .font(.caption2)
         .foregroundStyle(.tertiary)
+    }
+}
+
+extension ReportSection {
+    /// The symbol beside each section's label, as on the iOS agent's sections.
+    var symbol: String {
+        switch self {
+        case .identity: "person.text.rectangle"
+        case .software: "app.badge"
+        case .security: "lock.shield"
+        case .power: "battery.75percent"
+        case .thermal: "thermometer.medium"
+        case .storage: "internaldrive"
+        case .display: "display"
+        case .sensors: "gyroscope"
+        case .audio: "speaker.wave.2"
+        case .cameras: "camera"
+        case .radios: "antenna.radiowaves.left.and.right"
+        case .stability: "waveform.path.ecg"
+        case .compute: "cpu"
+        }
     }
 }
