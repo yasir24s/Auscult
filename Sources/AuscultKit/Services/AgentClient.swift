@@ -30,6 +30,13 @@ final class AgentClient {
         return AgentClient(socket: socket)
     }
 
+    /// Open a TCP connection to the agent, for CoreDevice's Wi-Fi tunnel.
+    static func connect(host: String, port: UInt16, readTimeout: TimeInterval = 180) throws -> AgentClient {
+        let socket = try RawSocket.connectTCP(host: host, port: port)
+        socket.setReadTimeout(readTimeout)
+        return AgentClient(socket: socket)
+    }
+
     // MARK: Conversation
 
     /// Handshake. Also yields the test catalogue, so one round trip tells us

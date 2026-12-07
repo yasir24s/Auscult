@@ -26,6 +26,56 @@ final class RawSocket: ByteStream {
 
     deinit { close() }
 
+    /// Connect over TCP to a numeric IPv4 or IPv6 address. Used for the agent
+    /// over CoreDevice's Wi-Fi tunnel, whose address is an IPv6 literal.
+    ///
+    /// The connect is non-blocking so an address that has gone away fails
+    /// within `timeout`, not after the kernel's default of more than a minute.
+    /// Errors name the port, never the address.
+    static func connectTCP(host: String, port: UInt16, timeout: TimeInterval = 10) throws -> RawSocket {
+        var hints = addrinfo(
+            ai_flags: AI_NUMERICHOST | AI_NUMERICSERV, ai_family: AF_UNSPEC,
+            ai_socktype: SOCK_STREAM, ai_protocol: IPPROTO_TCP,
+            ai_addrlen: 0, ai_canonname: nil, ai_addr: nil, ai_next: nil)
+        var list: UnsafeMutablePointer<addrinfo>?
+        let rc = getaddrinfo(host, String(port), &hints, &list)
+        guard rc == 0, let first = list else {
+            throw SocketError.message("not a numeric address for port \(port): \(String(cString: gai_strerror(rc)))")
+        }
+        defer { freeaddrinfo(list) }
+
+        var lastError: Int32 = 0
+        for ai in sequence(first: first, next: { $0.pointee.ai_next }) {
+            let fd = socket(ai.pointee.ai_family, ai.pointee.ai_socktype, ai.pointee.ai_protocol)
+            guard fd >= 0 else { lastError = errno; continue }
+            let flags = fcntl(fd, F_GETFL)
+            _ = fcntl(fd, F_SETFL, flags | O_NONBLOCK)
+            var connected = Darwin.connect(fd, ai.pointee.ai_addr, ai.pointee.ai_addrlen) == 0
+            if !connected {
+                if errno == EINPROGRESS {
+                    var pfd = pollfd(fd: fd, events: Int16(POLLOUT), revents: 0)
+                    if poll(&pfd, 1, Int32(timeout * 1000)) == 1 {
+                        var err: Int32 = 0
+                        var len = socklen_t(MemoryLayout<Int32>.size)
+                        getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &len)
+                        connected = err == 0
+                        if !connected { lastError = err }
+                    } else {
+                        lastError = ETIMEDOUT
+                    }
+                } else {
+                    lastError = errno
+                }
+            }
+            if connected {
+                _ = fcntl(fd, F_SETFL, flags)
+                return RawSocket(fd: fd, readTimeout: timeout)
+            }
+            Darwin.close(fd)
+        }
+        throw SocketError.connect("TCP port \(port)", lastError)
+    }
+
     /// Connect to a unix domain socket.
     static func connectUnix(path: String, timeout: TimeInterval = 10) throws -> RawSocket {
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)

@@ -189,11 +189,13 @@ Some hardware cannot be tested from a Mac at all. No API reports a stuck
 subpixel, and the Mac cannot spin a gyroscope. `Agent/` is a signed iOS and
 iPadOS app that runs those tests on the device and reports back.
 
-The Mac reaches it over the **cable**. The agent opens a TCP listener on the
-device's loopback interface, and usbmuxd tunnels a Mac-side socket to it. That
-needs no Bonjour, no Wi-Fi, no Local Network permission prompt, and no pairing
-beyond the one the Mac already has. OS seeds don't change usbmux port
-forwarding, so this works the same on any iOS version.
+The Mac reaches it over the **cable** or over **Wi-Fi**. On a cable, usbmuxd
+tunnels a Mac-side socket to the agent's port on the device's loopback
+interface. With no cable, the Mac goes through CoreDevice's tunnel, the one
+`devicectl` uses over Wi-Fi, which only a Mac paired with the device can open.
+The agent lets in those two and refuses the rest, so another machine on the same
+network can't reach it. Neither path needs Bonjour, a Local Network permission
+prompt, or any pairing beyond the one the Mac already has.
 
 The **agent owns the catalogue**. The Mac asks which tests exist and builds one
 probe per entry, so adding a test to the agent needs no change on the Mac.
